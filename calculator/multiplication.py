@@ -1,2 +1,6 @@
-def multiply(a, b):
+"""Multiplication operation."""
+
+
+def multiply(a: int | float, b: int | float) -> int | float:
+    """Return the product of two numbers."""
     return a * b

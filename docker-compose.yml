@@ -1,0 +1,64 @@
+services:
+  app1:
+    build:
+      context: .
+      dockerfile: app1/Dockerfile
+    image: calculator-app1:local
+    container_name: calculator-app1
+    ports:
+      - "${APP1_PORT:-8001}:8001"
+    restart: unless-stopped
+    networks:
+      - calculator-network
+
+  app2:
+    build:
+      context: .
+      dockerfile: app2/Dockerfile
+    image: calculator-app2:local
+    container_name: calculator-app2
+    ports:
+      - "${APP2_PORT:-8002}:8002"
+    restart: unless-stopped
+    networks:
+      - calculator-network
+
+  app3:
+    build:
+      context: .
+      dockerfile: app3/Dockerfile
+    image: calculator-app3:local
+    container_name: calculator-app3
+    ports:
+      - "${APP3_PORT:-8003}:8003"
+    restart: unless-stopped
+    networks:
+      - calculator-network
+
+  app4:
+    build:
+      context: .
+      dockerfile: app4/Dockerfile
+    image: calculator-app4:local
+    container_name: calculator-app4
+    ports:
+      - "${APP4_PORT:-8004}:8004"
+    restart: unless-stopped
+    networks:
+      - calculator-network
+
+  app5:
+    build:
+      context: .
+      dockerfile: app5/Dockerfile
+    image: calculator-app5:local
+    container_name: calculator-app5
+    ports:
+      - "${APP5_PORT:-8005}:8005"
+    restart: unless-stopped
+    networks:
+      - calculator-network
+
+networks:
+  calculator-network:
+    driver: bridge

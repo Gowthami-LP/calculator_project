@@ -7,24 +7,22 @@ app = FastAPI(title="Backend Application 3")
 
 
 class Calculation(BaseModel):
-    a: int
-    b: int
+    a: int | float
+    b: int | float
 
 
 @app.get("/health")
-def health_check():
+def health_check() -> dict[str, str]:
     return {
         "service": "app3",
-        "status": "healthy"
+        "status": "healthy",
     }
 
 
 @app.post("/multiply")
-def multiplication(data: Calculation):
-
+def multiplication(data: Calculation) -> dict[str, str | int | float]:
     result = multiply(data.a, data.b)
-
     return {
         "service": "app3",
-        "result": result
+        "result": result,
     }

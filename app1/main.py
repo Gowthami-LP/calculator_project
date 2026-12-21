@@ -6,28 +6,23 @@ from calculator import add
 app = FastAPI(title="Backend Application 1")
 
 
-# Request payload structure
 class Calculation(BaseModel):
-    a: int
-    b: int
+    a: int | float
+    b: int | float
 
 
-# Health check endpoint
 @app.get("/health")
-def health_check():
+def health_check() -> dict[str, str]:
     return {
         "service": "app1",
-        "status": "healthy"
+        "status": "healthy",
     }
 
 
-# Addition endpoint
 @app.post("/add")
-def addition(data: Calculation):
-
+def addition(data: Calculation) -> dict[str, str | int | float]:
     result = add(data.a, data.b)
-
     return {
         "service": "app1",
-        "result": result
+        "result": result,
     }

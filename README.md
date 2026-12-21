@@ -1,136 +1,124 @@
-# Python Modules, Custom Packages and Five FastAPI Backend Applications
+# Calculator Microservices Project
 
-## 1. Project Overview
+This project demonstrates Python modules, reusable custom packages, independent FastAPI services, Docker containerization, Docker Compose orchestration, and API verification using `requests`.
 
-This project demonstrates Python modules, custom packages, third-party libraries, virtual environments and backend API communication.
+A shared `calculator` package provides `add`, `sub`, and `multiply`, and five independent FastAPI backend applications reuse it across separate containers and virtual environments.
 
-We create a reusable Calculator package containing addition, subtraction and multiplication functionalities.
-
-The Calculator package is reused across five independent FastAPI backend applications.
-
-Each backend application maintains its own virtual environment and individual `requirements.txt` file.
-
-We also develop a separate Python client using the Requests library to communicate with all five backend applications.
-
-## 2. Technologies Used
+## 1. Technologies Used
 
 - Python 3.13
-- FastAPI
-- Uvicorn
-- Pydantic
+- FastAPI & Uvicorn
+- Pydantic v2
 - Requests
+- Docker & Docker Compose
 - Git and GitHub
 
-## 3. Project Structure
+## 2. Project Structure
 
 ```text
 calculator_project/
-│
 ├── calculator/
 │   ├── __init__.py
 │   ├── addition.py
 │   ├── subtraction.py
 │   └── multiplication.py
-│
 ├── app1/
-│   ├── .venv/
+│   ├── __init__.py
+│   ├── Dockerfile
 │   ├── main.py
 │   └── requirements.txt
-│
 ├── app2/
-│   ├── .venv/
+│   ├── __init__.py
+│   ├── Dockerfile
 │   ├── main.py
 │   └── requirements.txt
-│
 ├── app3/
-│   ├── .venv/
+│   ├── __init__.py
+│   ├── Dockerfile
 │   ├── main.py
 │   └── requirements.txt
-│
 ├── app4/
-│   ├── .venv/
+│   ├── __init__.py
+│   ├── Dockerfile
 │   ├── main.py
 │   └── requirements.txt
-│
 ├── app5/
-│   ├── .venv/
+│   ├── __init__.py
+│   ├── Dockerfile
 │   ├── main.py
 │   └── requirements.txt
-│
+├── tests/
+│   └── test_calculator.py
 ├── client.py
-├── .venv/
+├── docker-compose.yml
+├── my_cal.py
+├── notes.pdf
+├── pyproject.toml
+├── requirements.txt
+├── .dockerignore
 ├── .gitignore
 └── README.md
 ```
 
-**Note:** Virtual environment folders are excluded from GitHub. Each application has its own dependency file. The root `.venv` is used to execute the client application.
+**Note:** Virtual environment folders (`.venv/`), caches (`__pycache__/`), and build artifacts (`*.egg-info/`) are excluded from Git and Docker build contexts.
 
-## 4. Project Features
+## 3. Services and API Endpoints
 
-### 4.1 Custom Calculator Package
+All endpoints accept JSON payloads with integer or floating-point numbers (`a` and `b`).
 
-Created a reusable Python package named `calculator`.
+| Service | Default Port | Health Check | Calculation Endpoint | Sample Response for `{"a": 10, "b": 5}` |
+|---|---:|---|---|---|
+| `app1` | `8001` | `GET /health` | `POST /add` | `{"service": "app1", "result": 15}` |
+| `app2` | `8002` | `GET /health` | `POST /subtract` | `{"service": "app2", "result": 5}` |
+| `app3` | `8003` | `GET /health` | `POST /multiply` | `{"service": "app3", "result": 50}` |
+| `app4` | `8004` | `GET /health` | `POST /calculate` | `{"service": "app4", "addition": 15, "subtraction": 5}` |
+| `app5` | `8005` | `GET /health` | `POST /calculate` | `{"service": "app5", "addition": 15, "subtraction": 5, "multiplication": 50}` |
 
-It contains three modules:
+Interactive Swagger UI docs are available at `http://127.0.0.1:<port>/docs` for each running service.
 
-- `addition.py` – Addition functionality.
-- `subtraction.py` – Subtraction functionality.
-- `multiplication.py` – Multiplication functionality.
+## 4. Running with Docker Compose
 
-The package can be imported into multiple Python applications, avoiding duplicate code.
+Build and start all five containers:
 
-### 4.2 Five Independent FastAPI Applications
+```powershell
+docker compose up -d --build
+```
 
-Developed five independent backend applications using FastAPI.
+Check container status and health checks:
 
-| Application | Port |
-|---|---:|
-| App 1 | 8001 |
-| App 2 | 8002 |
-| App 3 | 8003 |
-| App 4 | 8004 |
-| App 5 | 8005 |
+```powershell
+docker compose ps
+```
 
-Each application provides API endpoints and can reuse the shared Calculator package.
+Stop and remove the containers:
 
-### 4.3 Individual Virtual Environments
+```powershell
+docker compose down
+```
 
-Each backend application maintains its own virtual environment and dependency file.
+### Overriding host ports
 
-- `app1/requirements.txt`
-- `app2/requirements.txt`
-- `app3/requirements.txt`
-- `app4/requirements.txt`
-- `app5/requirements.txt`
+If ports `8001`–`8005` are already in use on your machine, override them with environment variables:
 
-This provides dependency isolation between applications.
+```powershell
+$env:APP1_PORT="8101"
+$env:APP2_PORT="8102"
+$env:APP3_PORT="8103"
+$env:APP4_PORT="8104"
+$env:APP5_PORT="8105"
+docker compose up -d --build
+```
 
-### 4.4 API Communication Using Requests
-
-Created a separate `client.py` application using the Requests library.
-
-The client communicates with all five FastAPI applications.
-
-It demonstrates:
-
-- HTTP GET requests.
-- HTTP POST requests.
-- Sending JSON payloads.
-- Receiving API responses.
-- Checking HTTP status codes.
-
-## 5. Installation and Setup
+## 5. Running Locally with Virtual Environments
 
 ### Step 1: Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
+git clone https://github.com/Gowthami-LP/calculator_project.git
 cd calculator_project
 ```
 
-### Step 2: Create virtual environments
-
-Create a separate virtual environment for each backend application.
+### Step 2: Create per-app virtual environments
 
 ```powershell
 py -m venv app1/.venv
@@ -140,141 +128,54 @@ py -m venv app4/.venv
 py -m venv app5/.venv
 ```
 
-### Step 3: Install individual application dependencies
-
-Install dependencies into their respective virtual environments.
-
-**App 1:**
+### Step 3: Install dependencies and the shared `calculator` package
 
 ```powershell
-.\app1\.venv\Scripts\python.exe -m pip install -r .\app1\requirements.txt
+.\app1\.venv\Scripts\python.exe -m pip install -r .\app1\requirements.txt -e .
+.\app2\.venv\Scripts\python.exe -m pip install -r .\app2\requirements.txt -e .
+.\app3\.venv\Scripts\python.exe -m pip install -r .\app3\requirements.txt -e .
+.\app4\.venv\Scripts\python.exe -m pip install -r .\app4\requirements.txt -e .
+.\app5\.venv\Scripts\python.exe -m pip install -r .\app5\requirements.txt -e .
 ```
 
-**App 2:**
-
-```powershell
-.\app2\.venv\Scripts\python.exe -m pip install -r .\app2\requirements.txt
-```
-
-**App 3:**
-
-```powershell
-.\app3\.venv\Scripts\python.exe -m pip install -r .\app3\requirements.txt
-```
-
-**App 4:**
-
-```powershell
-.\app4\.venv\Scripts\python.exe -m pip install -r .\app4\requirements.txt
-```
-
-**App 5:**
-
-```powershell
-.\app5\.venv\Scripts\python.exe -m pip install -r .\app5\requirements.txt
-```
-
-## 6. Running the Backend Applications
-
-Run the following commands from the project root directory. Open a separate terminal for each application.
-
-### App 1
+### Step 4: Start each FastAPI service (separate terminals)
 
 ```powershell
 .\app1\.venv\Scripts\python.exe -m uvicorn app1.main:app --reload --port 8001
-```
-
-### App 2
-
-```powershell
 .\app2\.venv\Scripts\python.exe -m uvicorn app2.main:app --reload --port 8002
-```
-
-### App 3
-
-```powershell
 .\app3\.venv\Scripts\python.exe -m uvicorn app3.main:app --reload --port 8003
-```
-
-### App 4
-
-```powershell
 .\app4\.venv\Scripts\python.exe -m uvicorn app4.main:app --reload --port 8004
-```
-
-### App 5
-
-```powershell
 .\app5\.venv\Scripts\python.exe -m uvicorn app5.main:app --reload --port 8005
 ```
 
-## 7. Swagger API Documentation
+## 6. Running the Client Application
 
-Each FastAPI application provides interactive API documentation through Swagger UI.
-
-| Application | Swagger URL |
-|---|---|
-| App 1 | http://127.0.0.1:8001/docs |
-| App 2 | http://127.0.0.1:8002/docs |
-| App 3 | http://127.0.0.1:8003/docs |
-| App 4 | http://127.0.0.1:8004/docs |
-| App 5 | http://127.0.0.1:8005/docs |
-
-## 8. Running the Client Application
-
-The client application uses the Requests library to communicate with all five backend applications.
-
-We use the root virtual environment for the client.
-
-### Step 1: Create the root virtual environment
+Install the root dependency (preferably in a root `.venv`):
 
 ```powershell
-py -m venv .venv
+python -m pip install -r requirements.txt
 ```
 
-Skip this step if the root virtual environment already exists.
-
-### Step 2: Activate the root virtual environment
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### Step 3: Install Requests
-
-```powershell
-python -m pip install requests
-```
-
-### Step 4: Run the client
-
-Make sure all five backend applications are running.
+With all five backend services running, run:
 
 ```powershell
 python client.py
 ```
 
-The client sends HTTP requests to all five applications and displays their responses.
+`client.py` calls `GET /health` and the calculation `POST` endpoint on all five services, verifies the responses, and exits with status `1` if any check fails.
 
-## 9. Learning Outcomes
+If you overrode ports in Docker Compose, pass the same `APP1_PORT`–`APP5_PORT` (or `APP1_URL`–`APP5_URL`) environment variables before running `python client.py`.
 
-Through this project, we demonstrate:
+## 7. Running Tests and the Sample Script
 
-- Understanding Python modules and packages.
-- Creating custom reusable Python packages.
-- Importing functions from custom modules.
-- Understanding third-party Python libraries.
-- Installing packages using pip.
-- Managing multiple virtual environments.
-- Managing application-specific dependencies using requirements files.
-- Building backend APIs using FastAPI.
-- Validating request data using Pydantic.
-- Communicating with multiple backend applications using Requests.
-- Understanding HTTP methods and status codes.
-- Reusing common functionality across multiple applications.
+Run the unit tests for the `calculator` package:
 
-## 10. Conclusion
+```powershell
+python -m unittest discover -s tests -v
+```
 
-This project demonstrates how Python modules, custom packages and third-party libraries help developers create reusable and maintainable applications.
+Run the standalone calculator example:
 
-By building five independent FastAPI applications and communicating with them through a separate Requests client, we gain practical experience with backend development, package management, virtual environments and API communication.
+```powershell
+python my_cal.py
+```
