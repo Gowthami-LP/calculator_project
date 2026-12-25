@@ -1,0 +1,192 @@
+name: App 4 CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app4/**"
+      - "calculator/**"
+      - "pyproject.toml"
+      - "tests/test_calculator.py"
+      - "tests/test_app4.py"
+      - ".dockerignore"
+      - ".github/workflows/app4-ci-cd.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app4/**"
+      - "calculator/**"
+      - "pyproject.toml"
+      - "tests/test_calculator.py"
+      - "tests/test_app4.py"
+      - ".dockerignore"
+      - ".github/workflows/app4-ci-cd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: app4
+  APP_PORT: "8004"
+  MONGO_DB_NAME: app4_db
+  MONGO_URI: mongodb://127.0.0.1:27017
+
+jobs:
+  quality-gates-and-tests:
+    name: Quality Gates & Tests (app4)
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: app4/requirements.txt
+
+      - name: Install dependencies and quality gate tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app4/requirements.txt -e . pytest httpx ruff bandit pip-audit
+
+      - name: Quality Gate - Ruff lint
+        run: ruff check app4 calculator tests/test_calculator.py tests/test_app4.py
+
+      - name: Quality Gate - Ruff format check
+        run: ruff format --check app4 calculator tests/test_calculator.py tests/test_app4.py
+
+      - name: Quality Gate - Bandit security scan
+        run: bandit -r app4 calculator -q
+
+      - name: Quality Gate - pip-audit dependency scan
+        run: pip-audit -r app4/requirements.txt
+
+      - name: Quality Gate - Hadolint Dockerfile lint
+        run: docker run --rm -i hadolint/hadolint < app4/Dockerfile
+
+      - name: Quality Gate - Unit and MongoDB integration tests
+        run: pytest tests/test_calculator.py tests/test_app4.py -v
+
+  build-verify-and-push:
+    name: Build, Smoke Test & Push (app4)
+    runs-on: ubuntu-latest
+    needs: quality-gates-and-tests
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute lowercase image name
+        id: meta
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${REPO_LOWER}/calculator-app4" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: app4/Dockerfile
+          load: true
+          push: false
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:latest
+
+      - name: Smoke test container with MongoDB
+        run: |
+          docker network create app4-ci-net
+          docker run -d --name app4-ci-mongo --network app4-ci-net mongo:8.0
+          for i in $(seq 1 30); do
+            if docker exec app4-ci-mongo mongosh --quiet --eval "db.adminCommand('ping').ok" | grep -q 1; then
+              break
+            fi
+            sleep 1
+          done
+          docker run -d --name app4-ci --network app4-ci-net \
+            -p 8004:8004 \
+            -e MONGO_URI=mongodb://app4-ci-mongo:27017 \
+            -e MONGO_DB_NAME=app4_db \
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          python - <<'EOF'
+          import json, time, urllib.request
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:8004/health", timeout=2) as r:
+                      health = json.loads(r.read())
+                      assert r.status == 200 and health["database"] == "connected", health
+                      break
+              except Exception:
+                  time.sleep(1)
+          else:
+              raise RuntimeError("app4 failed to become healthy")
+          req = urllib.request.Request(
+              "http://127.0.0.1:8004/calculate",
+              data=json.dumps({"a": 10, "b": 5}).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=5) as r:
+              body = json.loads(r.read())
+              assert (
+                  r.status == 200
+                  and body["addition"] == 15
+                  and body["subtraction"] == 5
+                  and body["id"]
+              ), body
+          with urllib.request.urlopen("http://127.0.0.1:8004/history", timeout=5) as r:
+              history = json.loads(r.read())
+              assert any(item["id"] == body["id"] for item in history["history"]), history
+          print("app4 smoke test passed:", body)
+          EOF
+
+      - name: Quality Gate - Trivy image vulnerability scan
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --ignore-unfixed \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+
+      - name: Clean up smoke test containers
+        if: always()
+        run: |
+          docker rm -f app4-ci app4-ci-mongo || true
+          docker network rm app4-ci-net || true
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image to GitHub Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          docker push ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          docker push ${{ steps.meta.outputs.image }}:latest

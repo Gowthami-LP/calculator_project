@@ -1,26 +1,40 @@
-FROM python:3.13-slim
+# syntax=docker/dockerfile:1
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+# Build dependencies and install the shared calculator package.
+FROM python:3.13-slim AS builder
 
-WORKDIR /app
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
-RUN adduser --disabled-password --gecos "" appuser
+WORKDIR /build
 
 COPY app1/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 COPY pyproject.toml ./
 COPY calculator/ ./calculator/
-RUN pip install --no-cache-dir .
+RUN python -m pip install --no-cache-dir --prefix=/install .
 
-COPY app1/main.py ./main.py
+# Minimal runtime image.
+FROM python:3.13-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+RUN addgroup --system appgroup \
+    && adduser --system --ingroup appgroup appuser
+
+COPY --from=builder /install /usr/local
+COPY --chown=appuser:appgroup app1/__init__.py app1/db.py app1/main.py ./app1/
 
 USER appuser
 
 EXPOSE 8001
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)" || exit 1
 
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["python", "-m", "uvicorn", "app1.main:app", "--host", "0.0.0.0", "--port", "8001"]

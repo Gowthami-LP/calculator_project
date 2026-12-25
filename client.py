@@ -66,16 +66,39 @@ def main() -> int:
 
         try:
             health_response = requests.get(f"{url}/health", timeout=5)
-            print(f"[{name}] GET /health -> {health_response.status_code} {health_response.json()}")
+            health_body = health_response.json()
+            print(f"[{name}] GET /health -> {health_response.status_code} {health_body}")
             health_response.raise_for_status()
+            if health_body.get("database") != "connected":
+                print(f"[{name}] ERROR: database is not connected: {health_body}")
+                failed = True
+                continue
 
             post_response = requests.post(f"{url}{endpoint}", json=payload, timeout=5)
             body = post_response.json()
             print(f"[{name}] POST {endpoint} {payload} -> {post_response.status_code} {body}")
             post_response.raise_for_status()
 
-            if body != expected:
-                print(f"[{name}] ERROR: expected {expected}, got {body}")
+            record_id = body.get("id")
+            if not isinstance(record_id, str) or not record_id:
+                print(f"[{name}] ERROR: missing persisted record id in {body}")
+                failed = True
+
+            for key, value in expected.items():
+                if body.get(key) != value:
+                    print(f"[{name}] ERROR: expected {key}={value}, got {body.get(key)}")
+                    failed = True
+
+            history_response = requests.get(f"{url}/history?limit=5", timeout=5)
+            history_body = history_response.json()
+            print(
+                f"[{name}] GET /history -> {history_response.status_code} "
+                f"(count={history_body.get('count')})"
+            )
+            history_response.raise_for_status()
+            ids = [item.get("id") for item in history_body.get("history", [])]
+            if record_id and record_id not in ids:
+                print(f"[{name}] ERROR: saved record {record_id} not found in /history")
                 failed = True
         except (requests.exceptions.RequestException, ValueError) as error:
             print(f"[{name}] Unable to verify {url}: {error}")

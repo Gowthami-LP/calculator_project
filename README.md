@@ -1,181 +1,157 @@
 # Calculator Microservices Project
 
-This project demonstrates Python modules, reusable custom packages, independent FastAPI services, Docker containerization, Docker Compose orchestration, and API verification using `requests`.
+Five independent FastAPI services expose calculator operations. Each service stores its own calculation history in a separate logical MongoDB database. Docker Compose runs the five API containers and one shared MongoDB 8.0 container.
 
-A shared `calculator` package provides `add`, `sub`, and `multiply`, and five independent FastAPI backend applications reuse it across separate containers and virtual environments.
+## Services
 
-## 1. Technologies Used
+| Service | Host URL | Operation | Database |
+|---|---|---|---|
+| app1 | http://127.0.0.1:8001 | `POST /add` | `app1_db` |
+| app2 | http://127.0.0.1:8002 | `POST /subtract` | `app2_db` |
+| app3 | http://127.0.0.1:8003 | `POST /multiply` | `app3_db` |
+| app4 | http://127.0.0.1:8004 | `POST /calculate` (add + subtract) | `app4_db` |
+| app5 | http://127.0.0.1:8005 | `POST /calculate` (add + subtract + multiply) | `app5_db` |
 
-- Python 3.13
-- FastAPI & Uvicorn
-- Pydantic v2
-- Requests
-- Docker & Docker Compose
-- Git and GitHub
+Every API also provides `GET /health`, `GET /history?limit=50`, and Swagger UI at `/docs`.
 
-## 2. Project Structure
+## Project structure
 
-```text
-calculator_project/
-├── calculator/
-│   ├── __init__.py
-│   ├── addition.py
-│   ├── subtraction.py
-│   └── multiplication.py
-├── app1/
-│   ├── __init__.py
-│   ├── Dockerfile
-│   ├── main.py
-│   └── requirements.txt
-├── app2/
-│   ├── __init__.py
-│   ├── Dockerfile
-│   ├── main.py
-│   └── requirements.txt
-├── app3/
-│   ├── __init__.py
-│   ├── Dockerfile
-│   ├── main.py
-│   └── requirements.txt
-├── app4/
-│   ├── __init__.py
-│   ├── Dockerfile
-│   ├── main.py
-│   └── requirements.txt
-├── app5/
-│   ├── __init__.py
-│   ├── Dockerfile
-│   ├── main.py
-│   └── requirements.txt
-├── tests/
-│   └── test_calculator.py
-├── client.py
-├── docker-compose.yml
-├── my_cal.py
-├── notes.pdf
-├── pyproject.toml
-├── requirements.txt
-├── .dockerignore
-├── .gitignore
-└── README.md
-```
+- `calculator/`: reusable arithmetic package.
+- `app1/` through `app5/`: independent FastAPI applications, database helpers, dependencies, and Dockerfiles.
+- `tests/`: calculator unit tests and API tests. API tests mock the persistence boundary so they run without a local MongoDB instance.
+- `.github/workflows/`: five app-specific CI/CD workflows.
+- `docker-compose.yml`: five API services plus one MongoDB service.
 
-**Note:** Virtual environment folders (`.venv/`), caches (`__pycache__/`), and build artifacts (`*.egg-info/`) are excluded from Git and Docker build contexts.
+## 1. Configure local environment
 
-## 3. Services and API Endpoints
-
-All endpoints accept JSON payloads with integer or floating-point numbers (`a` and `b`).
-
-| Service | Default Port | Health Check | Calculation Endpoint | Sample Response for `{"a": 10, "b": 5}` |
-|---|---:|---|---|---|
-| `app1` | `8001` | `GET /health` | `POST /add` | `{"service": "app1", "result": 15}` |
-| `app2` | `8002` | `GET /health` | `POST /subtract` | `{"service": "app2", "result": 5}` |
-| `app3` | `8003` | `GET /health` | `POST /multiply` | `{"service": "app3", "result": 50}` |
-| `app4` | `8004` | `GET /health` | `POST /calculate` | `{"service": "app4", "addition": 15, "subtraction": 5}` |
-| `app5` | `8005` | `GET /health` | `POST /calculate` | `{"service": "app5", "addition": 15, "subtraction": 5, "multiplication": 50}` |
-
-Interactive Swagger UI docs are available at `http://127.0.0.1:<port>/docs` for each running service.
-
-## 4. Running with Docker Compose
-
-Build and start all five containers:
+Copy the example environment file:
 
 ```powershell
-docker compose up -d --build
+Copy-Item .env.example .env
 ```
 
-Check container status and health checks:
+If port `27017` is already in use on your computer, change `MONGO_PORT` in `.env` to an available port (for example `27018`). For running Python directly on Windows, also change `MONGO_URI` to `mongodb://127.0.0.1:27018`. Docker Compose maps that host port to MongoDB's internal port `27017`; the API containers communicate with MongoDB using `mongodb:27017`.
+
+Do not commit `.env`. It may contain local credentials or configuration.
+
+## 2. Build and start all containers
+
+Run these commands from the project root:
 
 ```powershell
+docker compose config
+docker compose up --build -d
 docker compose ps
 ```
 
-Stop and remove the containers:
+Wait until MongoDB is healthy and all five APIs show as running/healthy.
+
+View logs:
+
+```powershell
+docker compose logs -f
+```
+
+Stop containers (preserves the database volume):
 
 ```powershell
 docker compose down
 ```
 
-### Overriding host ports
-
-If ports `8001`–`8005` are already in use on your machine, override them with environment variables:
+Stop containers and delete database data (destructive):
 
 ```powershell
-$env:APP1_PORT="8101"
-$env:APP2_PORT="8102"
-$env:APP3_PORT="8103"
-$env:APP4_PORT="8104"
-$env:APP5_PORT="8105"
-docker compose up -d --build
+docker compose down -v
 ```
 
-## 5. Running Locally with Virtual Environments
+## 3. Verify the APIs
 
-### Step 1: Clone the repository
+Open Swagger:
 
-```bash
-git clone https://github.com/Gowthami-LP/calculator_project.git
-cd calculator_project
-```
+- http://127.0.0.1:8001/docs
+- http://127.0.0.1:8002/docs
+- http://127.0.0.1:8003/docs
+- http://127.0.0.1:8004/docs
+- http://127.0.0.1:8005/docs
 
-### Step 2: Create per-app virtual environments
+Example requests:
 
 ```powershell
-py -m venv app1/.venv
-py -m venv app2/.venv
-py -m venv app3/.venv
-py -m venv app4/.venv
-py -m venv app5/.venv
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8001/add -ContentType "application/json" -Body '{"a":10,"b":5}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/subtract -ContentType "application/json" -Body '{"a":10,"b":5}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8003/multiply -ContentType "application/json" -Body '{"a":10,"b":5}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8004/calculate -ContentType "application/json" -Body '{"a":10,"b":5}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8005/calculate -ContentType "application/json" -Body '{"a":10,"b":5}'
 ```
 
-### Step 3: Install dependencies and the shared `calculator` package
+Check history, for example:
 
 ```powershell
-.\app1\.venv\Scripts\python.exe -m pip install -r .\app1\requirements.txt -e .
-.\app2\.venv\Scripts\python.exe -m pip install -r .\app2\requirements.txt -e .
-.\app3\.venv\Scripts\python.exe -m pip install -r .\app3\requirements.txt -e .
-.\app4\.venv\Scripts\python.exe -m pip install -r .\app4\requirements.txt -e .
-.\app5\.venv\Scripts\python.exe -m pip install -r .\app5\requirements.txt -e .
+Invoke-RestMethod http://127.0.0.1:8001/history
 ```
 
-### Step 4: Start each FastAPI service (separate terminals)
-
-```powershell
-.\app1\.venv\Scripts\python.exe -m uvicorn app1.main:app --reload --port 8001
-.\app2\.venv\Scripts\python.exe -m uvicorn app2.main:app --reload --port 8002
-.\app3\.venv\Scripts\python.exe -m uvicorn app3.main:app --reload --port 8003
-.\app4\.venv\Scripts\python.exe -m uvicorn app4.main:app --reload --port 8004
-.\app5\.venv\Scripts\python.exe -m uvicorn app5.main:app --reload --port 8005
-```
-
-## 6. Running the Client Application
-
-Install the root dependency (preferably in a root `.venv`):
+Run the end-to-end client after all APIs are available:
 
 ```powershell
 python -m pip install -r requirements.txt
-```
-
-With all five backend services running, run:
-
-```powershell
 python client.py
 ```
 
-`client.py` calls `GET /health` and the calculation `POST` endpoint on all five services, verifies the responses, and exits with status `1` if any check fails.
+## 4. Run tests and quality gates locally
 
-If you overrode ports in Docker Compose, pass the same `APP1_PORT`–`APP5_PORT` (or `APP1_URL`–`APP5_URL`) environment variables before running `python client.py`.
-
-## 7. Running Tests and the Sample Script
-
-Run the unit tests for the `calculator` package:
+Create and activate a project virtual environment if needed:
 
 ```powershell
-python -m unittest discover -s tests -v
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pip install -e .
 ```
 
-Run the standalone calculator example:
+Run tests:
 
 ```powershell
-python my_cal.py
+python -m pytest -v
 ```
+
+Run the CI quality gates:
+
+```powershell
+ruff check app1 app2 app3 app4 app5 calculator tests
+ruff format --check app1 app2 app3 app4 app5 calculator tests
+bandit -r app1 app2 app3 app4 app5 calculator -q
+pip-audit
+```
+
+Lint each Dockerfile with Hadolint (requires Docker):
+
+```powershell
+1..5 | ForEach-Object { docker run --rm -i hadolint/hadolint < ".\app$_\Dockerfile" }
+```
+
+Scan built images with Trivy (requires Trivy installed locally):
+
+```powershell
+1..5 | ForEach-Object { trivy image --ignore-unfixed --severity HIGH,CRITICAL "calculator-app$_`:local" }
+```
+
+## 5. GitHub Actions
+
+Each workflow runs app-specific lint, format, security, dependency, Dockerfile, and test checks, then builds and smoke-tests the corresponding image. Pushes to `main` publish images to GHCR when the workflow permissions allow it.
+
+Workflow files:
+
+- `.github/workflows/app1-ci-cd.yml`
+- `.github/workflows/app2-ci-cd.yml`
+- `.github/workflows/app3-ci-cd.yml`
+- `.github/workflows/app4-ci-cd.yml`
+- `.github/workflows/app5-ci-cd.yml`
+
+Trivy is configured to fail the image scan when fixable HIGH or CRITICAL findings are present. The CI smoke test also checks the live API against MongoDB.
+
+## Notes
+
+- The five applications use one MongoDB server but separate databases. This is intentional and avoids running five redundant MongoDB containers.
+- The Dockerfiles use multi-stage builds and run the application as a non-root user.
+- The `.env` file is local configuration and is not included in the distributed project archive.
