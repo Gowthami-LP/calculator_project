@@ -4,4 +4,4 @@ from .addition import add
 from .multiplication import multiply
 from .subtraction import sub
 
-__all__ = ["add", "sub", "multiply"]
+__all__ = ["add", "multiply", "sub"]

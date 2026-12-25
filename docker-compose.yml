@@ -1,4 +1,21 @@
 services:
+  mongodb:
+    image: mongo:8.0
+    container_name: calculator-mongodb
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - calculator-network
+
   app1:
     build:
       context: .
@@ -7,6 +24,12 @@ services:
     container_name: calculator-app1
     ports:
       - "${APP1_PORT:-8001}:8001"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      APP1_MONGO_DB_NAME: ${APP1_MONGO_DB_NAME:-app1_db}
+    depends_on:
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - calculator-network
@@ -19,6 +42,12 @@ services:
     container_name: calculator-app2
     ports:
       - "${APP2_PORT:-8002}:8002"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      APP2_MONGO_DB_NAME: ${APP2_MONGO_DB_NAME:-app2_db}
+    depends_on:
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - calculator-network
@@ -31,6 +60,12 @@ services:
     container_name: calculator-app3
     ports:
       - "${APP3_PORT:-8003}:8003"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      APP3_MONGO_DB_NAME: ${APP3_MONGO_DB_NAME:-app3_db}
+    depends_on:
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - calculator-network
@@ -43,6 +78,12 @@ services:
     container_name: calculator-app4
     ports:
       - "${APP4_PORT:-8004}:8004"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      APP4_MONGO_DB_NAME: ${APP4_MONGO_DB_NAME:-app4_db}
+    depends_on:
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - calculator-network
@@ -55,9 +96,18 @@ services:
     container_name: calculator-app5
     ports:
       - "${APP5_PORT:-8005}:8005"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      APP5_MONGO_DB_NAME: ${APP5_MONGO_DB_NAME:-app5_db}
+    depends_on:
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - calculator-network
+
+volumes:
+  mongodb_data:
 
 networks:
   calculator-network:
